@@ -1,7 +1,11 @@
 import { google } from '@ai-sdk/google'
-import { streamText, type ModelMessage } from 'ai'
+import type { ModelMessage } from 'ai'
+import { responderConRespaldo } from '@/lib/chat-fallback'
 
 export const runtime = 'edge'
+
+// Si el primer modelo está saturado o no responde, se usa el siguiente.
+const MODELOS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'] as const
 
 const SYSTEM_PROMPT = `Eres el asistente virtual de AgroSensor. Tu función es orientar a las personas sobre el uso de la aplicación de monitoreo agrícola de forma clara, práctica y segura.
 
@@ -146,17 +150,19 @@ export async function POST(request: Request) {
       )
       .map(({ role, content }) => ({ role, content }))
 
-    const result = streamText({
-      model: google('gemini-3.6-flash'),
+    const respuesta = await responderConRespaldo({
+      modelos: MODELOS.map((nombre) => google(nombre)),
       system: SYSTEM_PROMPT,
       messages,
       temperature: 0.3,
-      onError({ error }) {
-        console.error('[v0] Gemini stream failed:', error)
+      onFallo({ intento, error }) {
+        const detalle = error as { statusCode?: number; message?: string } | undefined
+        console.error(`[chat] ${MODELOS[intento]} falló (${detalle?.statusCode ?? 'sin código'}): ${detalle?.message ?? String(error)}`)
       },
     })
+    if (respuesta) return respuesta
 
-    return result.toTextStreamResponse()
+    return Response.json({ error: 'No se pudo conectar con el asistente.' }, { status: 503 })
   } catch (error) {
     console.error('[v0] Chat request failed:', error)
     return Response.json({ error: 'No se pudo conectar con el asistente.' }, { status: 500 })

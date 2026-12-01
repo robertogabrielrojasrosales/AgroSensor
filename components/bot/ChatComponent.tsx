@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Bot, Loader2, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { limpiarMarkdown } from '@/lib/chat-format'
 
 type Message = { role: 'user' | 'assistant'; text: string }
 
@@ -76,7 +77,7 @@ export default function ChatComponent({ open, onOpenChange }: { open: boolean; o
             <Button type="button" variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => onOpenChange(false)} aria-label="Cerrar chat"><X className="size-4" /></Button>
           </header>
           <div ref={bodyRef} className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
-            {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><p className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${message.role === 'user' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md bg-muted text-foreground'}`}>{message.text || (loading ? <Loader2 className="size-4 animate-spin" aria-label="El asistente está respondiendo" /> : null)}</p></div>)}
+            {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><p className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3 py-2 text-sm leading-relaxed ${message.role === 'user' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md bg-muted text-foreground'}`}>{(message.role === 'assistant' ? limpiarMarkdown(message.text) : message.text) || (loading ?<Loader2 className="size-4 animate-spin" aria-label="El asistente está respondiendo" /> : null)}</p></div>)}
           </div>
           <form onSubmit={submit} className="flex gap-2 border-t border-border p-3">
             <label htmlFor="assistant-message" className="sr-only">Escribe tu pregunta</label>
