@@ -24,6 +24,15 @@ function jsonResponse(body: Record<string, unknown>, status: number) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// Cada consulta a Make gasta créditos. Se guardan unos segundos las respuestas de «listar parcelas» y
+// «lecturas» para que varias pantallas, pestañas o usuarios que piden lo mismo no repitan la consulta.
+export type CacheParcelas = Map<string, { vence: number; status: number; cuerpo: string }>
+export const CACHE_PARCELAS_MS = 60_000
+const CACHE_PARCELAS_MAX = 500
+const globalConCache = globalThis as typeof globalThis & { __agroParcelasCache?: CacheParcelas }
+/** Una sola memoria para todo el servidor: así las rutas de parcelas y de lecturas comparten lo guardado. */
+export const cacheCompartida: CacheParcelas = (globalConCache.__agroParcelasCache ??= new Map())
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -196,7 +205,9 @@ function networkErrorResponse(action: 'listar' | 'insertar' | 'lecturas' | 'actu
 
 type ParcelasHandler = {
   listar: (usuario: string) => Promise<Response>
+  listarSinCache: (usuario: string) => Promise<Response>
   listarLecturas: (usuario: string, idParcela: string) => Promise<Response>
+  listarLecturasSinCache: (usuario: string, idParcela: string) => Promise<Response>
   sembrar: (usuario: string) => Promise<Response>
   insertar: (request: Request, usuario: string) => Promise<Response>
   actualizar: (request: Request, usuario: string) => Promise<Response>
@@ -208,17 +219,51 @@ const KEY_REJECTED = 'Make rechazó la clave del webhook. Revisa su configuraci�
 export function createParcelasHandler({
   fetcher = fetch,
   makeConfig,
+  cache,
+  ahora = Date.now,
 }: {
   fetcher?: typeof fetch
   makeConfig?: MakeApiConfig | null
+  /** Sin esta opción no se guarda nada y cada consulta va a Make. */
+  cache?: CacheParcelas
+  ahora?: () => number
 } = {}) {
   const callMake = (accion: Parameters<typeof callMakeApi>[0], data: Record<string, unknown>) =>
     callMakeApi(accion, data, { fetcher, config: makeConfig === undefined ? readMakeApiConfig() : makeConfig })
   const isOk = (status: number) => status >= 200 && status < 300
 
+  const claveCache = (usuario: string, recurso: string) => `${normalizeUsuario(usuario)}|${recurso}`
+  const conCache = async (usuario: string, recurso: string, producir: () => Promise<Response>): Promise<Response> => {
+    if (!cache) return producir()
+    const clave = claveCache(usuario, recurso)
+    const guardado = cache.get(clave)
+    if (guardado && guardado.vence > ahora()) {
+      return new Response(guardado.cuerpo, {
+        status: guardado.status,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      })
+    }
+    const respuesta = await producir()
+    if (respuesta.ok) {
+      if (cache.size >= CACHE_PARCELAS_MAX) {
+        for (const [otra, valor] of cache) if (valor.vence <= ahora()) cache.delete(otra)
+        if (cache.size >= CACHE_PARCELAS_MAX) cache.clear()
+      }
+      cache.set(clave, { vence: ahora() + CACHE_PARCELAS_MS, status: respuesta.status, cuerpo: await respuesta.clone().text() })
+    }
+    return respuesta
+  }
+  // Tras crear o cambiar una parcela, lo guardado de ese usuario deja de servir.
+  const olvidar = (usuario: string) => {
+    if (!cache) return
+    const prefijo = `${normalizeUsuario(usuario)}|`
+    for (const clave of cache.keys()) if (clave.startsWith(prefijo)) cache.delete(clave)
+  }
+
   // Parcelas ya registradas por el usuario. Devuelve la Response de error si no se pudo consultar.
-  const obtenerParcelas = async (usuario: string): Promise<Parcela[] | Response> => {
-    const response = await handlers.listar(usuario)
+  // `fresco` obliga a preguntarle a Make (para asignar IDs nuevos no sirve un dato guardado).
+  const obtenerParcelas = async (usuario: string, fresco = false): Promise<Parcela[] | Response> => {
+    const response = fresco ? await handlers.listarSinCache(usuario) : await handlers.listar(usuario)
     if (!response.ok) return response
 
     const result = await readJson(response)
@@ -263,11 +308,20 @@ export function createParcelasHandler({
     const idDevuelto = typeof result.id_parcela === 'string' && result.id_parcela.trim()
       ? result.id_parcela.trim()
       : idParcela
+    olvidar(usuario)
     return jsonResponse({ success: true, message: 'Parcela registrada', id_parcela: idDevuelto }, 201)
   }
 
   const handlers: ParcelasHandler = {
-    async listar(usuario: string) {
+    listar(usuario: string) {
+      return conCache(usuario, 'parcelas', () => handlers.listarSinCache(usuario))
+    },
+
+    listarLecturas(usuario: string, idParcela: string) {
+      return conCache(usuario, `lecturas|${idParcela.trim().toLowerCase()}`, () => handlers.listarLecturasSinCache(usuario, idParcela))
+    },
+
+    async listarSinCache(usuario: string) {
       let upstream
       try {
         upstream = await callMake('parcelas_listar', { usuario })
@@ -299,7 +353,7 @@ export function createParcelasHandler({
       return jsonResponse({ success: true, parcelas }, 200)
     },
 
-    async listarLecturas(usuario: string, idParcela: string) {
+    async listarLecturasSinCache(usuario: string, idParcela: string) {
       const parcelaId = idParcela.trim()
       if (!parcelaId || parcelaId.length > 100) {
         return jsonResponse({ success: false, message: 'La parcela indicada no es válida.' }, 400)
@@ -343,7 +397,7 @@ export function createParcelasHandler({
     },
 
     async sembrar(usuario: string) {
-      const existentes = await obtenerParcelas(usuario)
+      const existentes = await obtenerParcelas(usuario, true)
       if (existentes instanceof Response) return existentes
 
       const ids = existentes.map((parcela) => parcela.id_parcela)
@@ -398,6 +452,7 @@ export function createParcelasHandler({
         return jsonResponse({ success: false, message: 'No se pudieron guardar los cambios de la parcela.' }, 502)
       }
 
+      olvidar(usuario)
       return jsonResponse({ success: true, message: 'Parcela actualizada', ...cambios }, 200)
     },
 
@@ -414,7 +469,7 @@ export function createParcelasHandler({
         return jsonResponse({ success: false, message: 'Revisa los datos de la parcela.' }, 400)
       }
 
-      const existentes = await obtenerParcelas(usuario)
+      const existentes = await obtenerParcelas(usuario, true)
       if (existentes instanceof Response) return existentes
 
       return crearParcela(usuario, parcela, siguienteIdParcela(existentes.map((item) => item.id_parcela)))

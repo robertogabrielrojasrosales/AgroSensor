@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers'
 import { AUTH_COOKIE_NAME, getSession } from '@/lib/auth-session'
-import { createParcelasHandler } from '@/lib/parcelas-handler'
+import { cacheCompartida, createParcelasHandler } from '@/lib/parcelas-handler'
 
-const parcelasHandler = createParcelasHandler()
+const parcelasHandler = createParcelasHandler({ cache: cacheCompartida })
 
 export async function GET(request: Request) {
   const cookieStore = await cookies()

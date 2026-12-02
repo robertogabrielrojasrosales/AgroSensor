@@ -41,7 +41,8 @@ export function DetailScreen() {
   const { data: lecturas, error, mutate } = useSWR(
     sourceId ? lecturasKey(sourceId) : null,
     () => listarLecturas(sourceId as string),
-    { refreshInterval: 30_000 },
+    // Cada consulta a Make gasta créditos: se actualiza cada 5 minutos y no al volver a la pestaña.
+    { refreshInterval: 300_000, revalidateOnFocus: false, revalidateOnReconnect: false },
   )
 
   useEffect(() => {

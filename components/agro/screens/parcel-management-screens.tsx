@@ -16,6 +16,8 @@ export function ParcelListScreen() {
   const { back, push, parcelMessage, setParcelMessage, openEditParcel } = useAgro()
   const { data, error, isLoading, isValidating, mutate } = useSWR(PARCELAS_API_KEY, listarParcelas, {
     dedupingInterval: 0,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
   })
 
   const returnToPreviousScreen = () => {

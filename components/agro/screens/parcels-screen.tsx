@@ -10,8 +10,11 @@ import { AppButton, Card, Logo } from '../ui'
 
 export function ParcelsScreen() {
   const { user, goToTab, push, openRemoteParcel, setParcelMessage } = useAgro()
+  // Sin recarga automática al volver a la pestaña: cada consulta a Make gasta créditos (hay botón para actualizar).
   const { data: parcelas, error, isLoading, isValidating, mutate } = useSWR(PARCELAS_API_KEY, listarParcelas, {
     dedupingInterval: 0,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
   })
   const firstName = user?.name.split(' ')[0] ?? 'agricultor'
 
