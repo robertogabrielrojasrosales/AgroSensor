@@ -168,7 +168,7 @@ export function AgroProvider({
           title: 'Recordatorio de seguimiento',
           body: `Es momento de revisar ${p.name}. Humedad actual: ${p.moisture}%.`,
           time: 'Ahora',
-          status: getStatus(p.moisture),
+          status: getStatus(p.moisture, p.crop),
         })),
         ...list,
       ])

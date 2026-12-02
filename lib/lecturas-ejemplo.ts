@@ -24,6 +24,9 @@ export function generarLecturasEjemplo(usuario: string, parcela: Pick<Parcela, '
   const avanzado = normalizarTipoSensor(parcela.tipo_sensor) === '7 en 1'
   // Los sensores de ejemplo cumplen la regla de cobertura (1 sensor cada 0.4 ha) para la superficie original de cada ejemplo.
   const cantidadSensores = avanzado ? 3 : 2
+  // La humedad de ejemplo se mueve dentro del rango óptimo del cultivo de cada ejemplo:
+  // el avanzado es Tomate (60 a 70 %) y el básico es Maíz (35 a 55 %).
+  const perfil = avanzado ? { base: 68, onda: 4, dia: 2, ruido: 1.5 } : { base: 46, onda: 5, dia: 2.5, ruido: 1.5 }
   const fin = Math.floor(ahora.getTime() / PASO_MS) * PASO_MS
   const pasos = (DIAS * 24 * 60 * 60 * 1000) / PASO_MS
   const lecturas: Lectura[] = []
@@ -37,7 +40,7 @@ export function generarLecturasEjemplo(usuario: string, parcela: Pick<Parcela, '
 
     for (let sensor = 1; sensor <= cantidadSensores; sensor++) {
       const semilla = instante / 1_000_000 + sensor * 7.3
-      const humedad = 55 + 9 * Math.sin((instante / 86_400_000) * 1.7 + sensor) - 4 * ciclo + 3 * ruido(semilla)
+      const humedad = perfil.base + perfil.onda * Math.sin((instante / 86_400_000) * 1.7 + sensor) - perfil.dia * ciclo + perfil.ruido * ruido(semilla)
       const base = {
         id_lectura: `${PREFIJO_LECTURA_EJEMPLO}${parcela.id_parcela}-${sensor}-${instante}`,
         usuario,

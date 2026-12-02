@@ -1,4 +1,5 @@
 import type { Parcela } from './parcelas-types'
+import { umbralesHumedad } from './cultivos-humedad.ts'
 
 export type MoistureStatus = 'optimo' | 'riesgo' | 'critico'
 
@@ -208,17 +209,18 @@ function getSimulatedSensorStatus(parcelId: string, sensorIndex: number): Sensor
 
 // Sustituir este generador por lecturas reales al conectar los sensores físicos.
 export function createSimulatedSensors(
-  parcel: Pick<Parcel, 'id' | 'hectares' | 'moisture' | 'soilPh' | 'soilTemperature' | 'sensorType'>,
+  parcel: Pick<Parcel, 'id' | 'hectares' | 'moisture' | 'soilPh' | 'soilTemperature' | 'sensorType' | 'crop'>,
 ): ParcelSensor[] {
   const count = calcularSensores(parcel.hectares)
   const moistureOffsets = [-2, 1, 0, 2, -1] as const
   const phOffsets = [-0.2, 0.1, 0, -0.1, 0.2] as const
   const temperatureOffsets = [0.3, -0.2, 0, 0.2, -0.1] as const
-  const moistureStatus = getStatus(parcel.moisture)
+  const moistureStatus = getStatus(parcel.moisture, parcel.crop)
+  const { optimoDesde, riesgoDesde } = umbralesHumedad(parcel.crop)
   const moistureBounds: Record<MoistureStatus, [number, number]> = {
-    optimo: [35, 100],
-    riesgo: [20, 34],
-    critico: [0, 19],
+    optimo: [optimoDesde, 100],
+    riesgo: [riesgoDesde, optimoDesde - 1],
+    critico: [0, riesgoDesde - 1],
   }
   const [minimumMoisture, maximumMoisture] = moistureBounds[moistureStatus]
 
@@ -306,18 +308,19 @@ const INITIAL_PARCELS_BASE: Omit<Parcel, 'sensors'>[] = [
     installationAge: 'Hace 2 años y medio',
     installationDate: getInstallationDate(30),
     installationMonthsAgo: 30,
-    moisture: 28,
+    // Palta: óptimo desde 50 %. Estos valores mantienen a la parcela de ejemplo «En riesgo».
+    moisture: 46,
     soilTemperature: 19.4,
     ambientTemperature: 26.1,
     lastReadingMin: 12,
     image: '/parcelas/sur.png',
-    history: [39, 37, 35, 33, 31, 30, 28],
+    history: [57, 55, 53, 51, 49, 48, 46],
     readings: [
-      { time: formatReadingDate(0, 9, 48), value: 28 },
-      { time: formatReadingDate(0, 6), value: 29 },
-      { time: formatReadingDate(1, 18), value: 30 },
-      { time: formatReadingDate(1, 6), value: 31 },
-      { time: formatReadingDate(3, 18), value: 32 },
+      { time: formatReadingDate(0, 9, 48), value: 46 },
+      { time: formatReadingDate(0, 6), value: 47 },
+      { time: formatReadingDate(1, 18), value: 48 },
+      { time: formatReadingDate(1, 6), value: 49 },
+      { time: formatReadingDate(3, 18), value: 50 },
     ],
   },
   {
@@ -377,15 +380,22 @@ export const INITIAL_ALERTS: AlertItem[] = [
     id: 'seed-sur',
     parcelId: 'sur',
     title: 'Humedad en riesgo',
-    body: 'Parcela Sur bajó a 28%. Revisa la recomendación de riego.',
+    body: 'Parcela Sur bajó a 46%. Revisa la recomendación de riego.',
     time: 'hace 12 min',
     status: 'riesgo',
   },
 ]
 
-export function getStatus(moisture: number): MoistureStatus {
-  if (moisture >= 35) return 'optimo'
-  if (moisture >= 20) return 'riesgo'
+/**
+ * Estado según la humedad y el cultivo. «Óptimo» desde el mínimo recomendado del cultivo,
+ * «En riesgo» hasta 10 puntos por debajo y «Crítico» más abajo. Si el cultivo no está en la lista
+ * se usan los umbrales generales (35 % y 20 %). Un suelo más húmedo que el máximo sigue en «Óptimo»,
+ * porque la app solo avisa cuando hace falta regar.
+ */
+export function getStatus(moisture: number, cultivo?: string): MoistureStatus {
+  const { optimoDesde, riesgoDesde } = umbralesHumedad(cultivo)
+  if (moisture >= optimoDesde) return 'optimo'
+  if (moisture >= riesgoDesde) return 'riesgo'
   return 'critico'
 }
 

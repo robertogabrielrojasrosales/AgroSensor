@@ -59,7 +59,7 @@ export function SuccessScreen() {
           Registramos el riego de <strong className="text-foreground">{parcel.name}</strong>. La humedad subió a{' '}
           <strong className="text-foreground">{parcel.moisture}%</strong>.
         </p>
-        <StatusBadge status={getStatus(parcel.moisture)} className="mt-4 px-4 py-1.5 text-sm" />
+        <StatusBadge status={getStatus(parcel.moisture, parcel.crop)} className="mt-4 px-4 py-1.5 text-sm" />
       </motion.div>
       <div className="mt-auto w-full">
         <AppButton onClick={() => reset('parcels', -1)}>

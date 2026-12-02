@@ -36,7 +36,7 @@ function SensorConnectionStatusLabel({ status }: { status: SensorConnectionStatu
   )
 }
 
-function SensorCard({ sensor, sensorType }: { sensor: Parcel['sensors'][number]; sensorType: Parcel['sensorType'] }) {
+function SensorCard({ sensor, sensorType, crop }: { sensor: Parcel['sensors'][number]; sensorType: Parcel['sensorType']; crop: string }) {
   return (
     <Card className="p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -57,7 +57,7 @@ function SensorCard({ sensor, sensorType }: { sensor: Parcel['sensors'][number];
           <p className="text-xs text-muted-foreground">Humedad del suelo</p>
           <p className="mt-0.5 text-xl font-bold tabular-nums">{sensor.moisture}%</p>
         </div>
-        <StatusBadge status={getStatus(sensor.moisture)} className="px-2.5 py-1 text-[11px]" />
+        <StatusBadge status={getStatus(sensor.moisture, crop)} className="px-2.5 py-1 text-[11px]" />
       </div>
 
       <div className={cn('mt-2 grid gap-2', sensorType === 'advanced' ? 'grid-cols-2' : 'grid-cols-1')}>
@@ -120,7 +120,7 @@ export function SensorsDrawer({ parcel, open, onOpenChange }: SensorsDrawerProps
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <div className="flex flex-col gap-3">
             {parcel.sensors.map((sensor) => (
-              <SensorCard key={sensor.id} sensor={sensor} sensorType={parcel.sensorType} />
+              <SensorCard key={sensor.id} sensor={sensor} sensorType={parcel.sensorType} crop={parcel.crop} />
             ))}
           </div>
         </div>

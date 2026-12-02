@@ -3,6 +3,7 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { ImagePlus, MapPin, Phone, Ruler, Sprout, UserRound } from 'lucide-react'
 import { CROP_PROFILES, getInstallationDate, type Parcel, type SensorType } from '@/lib/agro-data'
+import { buscarRangoHumedad } from '@/lib/cultivos-humedad'
 import { COMPANY_PHONE_DISPLAY, COMPANY_PHONE_TEL } from '@/lib/company-contact'
 import { cn } from '@/lib/utils'
 import { useAgro } from '../app-store'
@@ -52,7 +53,8 @@ export function AddParcelScreen() {
       return
     }
     const hectares = unit === 'ha' ? numericSize : numericSize / 10000
-    const moisture = Math.round((selectedCrop.minMoisture + selectedCrop.maxMoisture) / 2)
+    const rango = buscarRangoHumedad(crop) ?? { min: selectedCrop.minMoisture, max: selectedCrop.maxMoisture }
+    const moisture = Math.round((rango.min + rango.max) / 2)
     const newParcel: Omit<Parcel, 'id' | 'sensors'> = {
       name: name.trim().startsWith('Parcela') ? name.trim() : `Parcela ${name.trim()}`,
       hectares, crop, sensorType, installationAge: 'Instalación pendiente', installationDate: getInstallationDate(0), installationMonthsAgo: 0, moisture,

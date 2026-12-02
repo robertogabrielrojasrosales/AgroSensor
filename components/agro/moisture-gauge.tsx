@@ -4,6 +4,7 @@ import { animate, motion } from 'motion/react'
 import { Droplet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { STATUS_META, getStatus } from '@/lib/agro-data'
+import { umbralesHumedad } from '@/lib/cultivos-humedad'
 import { cn } from '@/lib/utils'
 
 const RADIUS = 72
@@ -11,11 +12,13 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const ARC = CIRCUMFERENCE * 0.75
 const GAUGE_MAX = 60
 
-export function MoistureGauge({ value }: { value: number }) {
-  const status = getStatus(value)
+export function MoistureGauge({ value, crop }: { value: number; crop?: string }) {
+  const status = getStatus(value, crop)
   const meta = STATUS_META[status]
   const [display, setDisplay] = useState(0)
-  const progress = Math.min(value / GAUGE_MAX, 1)
+  const { optimoDesde } = umbralesHumedad(crop)
+  const gaugeMax = Math.max(GAUGE_MAX, Math.ceil(Math.max(value, optimoDesde) / 20) * 20)
+  const progress = Math.min(value / gaugeMax, 1)
 
   useEffect(() => {
     const controls = animate(0, value, {

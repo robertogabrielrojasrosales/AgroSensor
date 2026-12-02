@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { Droplet, History } from 'lucide-react'
 import { getCurrentMonthSeries, getInstallationDays, getRecentHistory, STATUS_META, getStatus } from '@/lib/agro-data'
+import { umbralesHumedad } from '@/lib/cultivos-humedad'
 import { cn } from '@/lib/utils'
 import { useAgro } from '../app-store'
 import { LineChart } from '../line-chart'
@@ -26,6 +27,7 @@ export function HistoryScreen() {
   }
   const avg = Math.round(parcel.history.reduce((a, b) => a + b, 0) / parcel.history.length)
   const min = Math.min(...parcel.history)
+  const umbrales = umbralesHumedad(parcel.crop)
   const stats = [
     { label: 'Actual', value: parcel.moisture },
     { label: 'Promedio', value: avg },
@@ -70,14 +72,14 @@ export function HistoryScreen() {
               <h2 className="font-semibold">{parcel.name}</h2>
               <p className="text-xs text-muted-foreground">Humedad de los últimos 7 días</p>
             </div>
-            <StatusBadge status={getStatus(parcel.moisture)} />
+            <StatusBadge status={getStatus(parcel.moisture, parcel.crop)} />
           </div>
           <div className="mt-3 -mx-1">
-            <LineChart values={getRecentHistory(parcel).values} labels={getRecentHistory(parcel).labels} height={170} label={`Humedad de ${parcel.name} desde la instalación`} />
+            <LineChart values={getRecentHistory(parcel).values} labels={getRecentHistory(parcel).labels} height={170} label={`Humedad de ${parcel.name} desde la instalación`} crop={parcel.crop} />
           </div>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-warning/30" />Zona de riesgo (20–35%)</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-danger/25" />Zona crítica ({'<'}20%)</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-warning/30" />Zona de riesgo ({umbrales.riesgoDesde}–{umbrales.optimoDesde}%)</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-danger/25" />Zona crítica ({'<'}{umbrales.riesgoDesde}%)</span>
           </div>
         </Card>
 
@@ -85,7 +87,7 @@ export function HistoryScreen() {
           {stats.map((s) => (
             <Card key={s.label} className="p-3 text-center">
               <dt className="text-xs text-muted-foreground">{s.label}</dt>
-              <dd className={cn('text-xl font-bold tabular-nums', STATUS_META[getStatus(s.value)].text)}>{s.value}%</dd>
+              <dd className={cn('text-xl font-bold tabular-nums', STATUS_META[getStatus(s.value, parcel.crop)].text)}>{s.value}%</dd>
             </Card>
           ))}
         </dl>
@@ -99,7 +101,7 @@ export function HistoryScreen() {
         <Card className="p-0">
           <ul className="divide-y divide-border">
             {parcel.readings.map((r, i) => {
-              const st = getStatus(r.value)
+              const st = getStatus(r.value, parcel.crop)
               return (
                 <motion.li
                   key={`${parcel.id}-${r.time}`}
@@ -181,7 +183,7 @@ export function ExpandedHistoryScreen() {
           {parcels.filter((p) => p.history.length > 0).map((p) => <button key={p.id} type="button" role="tab" aria-selected={p.id === parcel.id} onClick={() => selectParcel(p.id)} className={cn('flex-1 rounded-lg py-2 text-sm font-semibold', p.id === parcel.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>{p.name.replace('Parcela ', '')}</button>)}
         </div>
         <Card className="mt-4">
-          <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{parcel.name}</h2><p className="text-xs text-muted-foreground">Sensor instalado {parcel.installationAge.toLowerCase()} ({parcel.installationDate})</p></div><StatusBadge status={getStatus(parcel.moisture)} /></div>
+          <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{parcel.name}</h2><p className="text-xs text-muted-foreground">Sensor instalado {parcel.installationAge.toLowerCase()} ({parcel.installationDate})</p></div><StatusBadge status={getStatus(parcel.moisture, parcel.crop)} /></div>
           <div className="mt-4 grid grid-cols-[0.9fr_0.7fr_1fr_1.35fr] gap-2 rounded-xl bg-muted/60 p-1">
             {RANGE_OPTIONS.map((item) => {
               const disabled = item.id === 'month' ? !canViewMonth : item.id === 'all' ? !canViewAll : !canViewWeek
@@ -200,9 +202,9 @@ export function ExpandedHistoryScreen() {
           </div>
           <p className="mt-3 text-xs text-muted-foreground">{selectedRange.subtitle}</p>
           {!canViewMonth && <p className="mt-2 rounded-lg bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">El mes y el historial completo estarán disponibles cuando el sensor acumule al menos 7 días de mediciones.</p>}
-          <div className="mt-1 -mx-1"><LineChart values={[...selectedRange.values]} labels={labels} height={180} label={`Historial ampliado de ${parcel.name}`} /></div>
+          <div className="mt-1 -mx-1"><LineChart values={[...selectedRange.values]} labels={labels} height={180} label={`Historial ampliado de ${parcel.name}`} crop={parcel.crop} /></div>
         </Card>
-        <dl className="mt-3 grid grid-cols-3 gap-2">{[{ label: 'Promedio', value: avg }, { label: 'Mínimo', value: min }, { label: 'Actual', value: parcel.moisture }].map((item) => <Card key={item.label} className="p-3 text-center"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className={cn('text-xl font-bold tabular-nums', STATUS_META[getStatus(item.value)].text)}>{item.value}%</dd></Card>)}</dl>
+        <dl className="mt-3 grid grid-cols-3 gap-2">{[{ label: 'Promedio', value: avg }, { label: 'Mínimo', value: min }, { label: 'Actual', value: parcel.moisture }].map((item) => <Card key={item.label} className="p-3 text-center"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className={cn('text-xl font-bold tabular-nums', STATUS_META[getStatus(item.value, parcel.crop)].text)}>{item.value}%</dd></Card>)}</dl>
         <Card className="mt-4 border-primary/15 bg-primary/[0.04]"><p className="text-sm font-semibold">Cobertura del sensor</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Puedes cambiar entre semanas, meses y todo el período disponible desde la instalación del sensor.</p></Card>
       </div>
     </div>

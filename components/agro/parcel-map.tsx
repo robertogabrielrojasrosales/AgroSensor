@@ -92,7 +92,7 @@ export function ParcelMap({ parcels, onOpenParcel }: { parcels: Parcel[]; onOpen
           <RecenterMap center={center} />
           {userLocation && <Marker position={userLocation} icon={personIcon()}><Popup>Estás aquí</Popup></Marker>}
           {locations.map(({ parcel, position }) => {
-            const status = getStatus(parcel.moisture)
+            const status = getStatus(parcel.moisture, parcel.crop)
             return <Marker key={parcel.id} position={position} icon={parcelIcon(status)} eventHandlers={{ click: () => onOpenParcel(parcel.id) }}><Popup><strong>{parcel.name}</strong><br />{parcel.moisture}% de humedad<br /><button type="button" onClick={() => onOpenParcel(parcel.id)} className="mt-1 font-semibold text-primary">Ver parcela</button></Popup></Marker>
           })}
         </MapContainer>

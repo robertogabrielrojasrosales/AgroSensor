@@ -2,27 +2,33 @@
 
 import { motion } from 'motion/react'
 import { useId } from 'react'
+import { umbralesHumedad } from '@/lib/cultivos-humedad'
 
 const WIDTH = 320
 const PAD_LEFT = 30
 const PAD_RIGHT = 10
 const PAD_TOP = 10
 const PAD_BOTTOM = 22
-const Y_MAX = 60
-const TICKS = [0, 20, 40, 60]
+const Y_MAX_MIN = 60
 
 export function LineChart({
   values,
   labels,
   height = 140,
   label,
+  crop,
 }: {
   values: number[]
   labels: string[]
   height?: number
   label: string
+  crop?: string
 }) {
   const gradientId = useId()
+  const { optimoDesde, riesgoDesde } = umbralesHumedad(crop)
+  // La escala llega a 60 %, o más si el cultivo necesita más humedad (arroz, apio, banano...).
+  const Y_MAX = Math.max(Y_MAX_MIN, Math.ceil(Math.max(optimoDesde, ...values) / 20) * 20)
+  const TICKS = Array.from({ length: Y_MAX / 20 + 1 }, (_, i) => i * 20)
   const plotW = WIDTH - PAD_LEFT - PAD_RIGHT
   const plotH = height - PAD_TOP - PAD_BOTTOM
   const x = (i: number) => values.length === 1 ? PAD_LEFT + plotW / 2 : PAD_LEFT + (plotW * i) / (values.length - 1)
@@ -41,8 +47,8 @@ export function LineChart({
         </linearGradient>
       </defs>
 
-      <rect x={PAD_LEFT} y={y(35)} width={plotW} height={y(20) - y(35)} fill="var(--warning)" opacity="0.07" />
-      <rect x={PAD_LEFT} y={y(20)} width={plotW} height={y(0) - y(20)} fill="var(--danger)" opacity="0.06" />
+      <rect x={PAD_LEFT} y={y(optimoDesde)} width={plotW} height={y(riesgoDesde) - y(optimoDesde)} fill="var(--warning)" opacity="0.07" />
+      <rect x={PAD_LEFT} y={y(riesgoDesde)} width={plotW} height={y(0) - y(riesgoDesde)} fill="var(--danger)" opacity="0.06" />
 
       {TICKS.map((t) => (
         <g key={t}>

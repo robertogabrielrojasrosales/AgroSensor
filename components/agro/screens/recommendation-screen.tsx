@@ -3,6 +3,7 @@
 import { motion } from 'motion/react'
 import { BellRing, CircleCheck, Droplet, Leaf, TriangleAlert } from 'lucide-react'
 import { getStatus, type MoistureStatus } from '@/lib/agro-data'
+import { buscarRangoHumedad } from '@/lib/cultivos-humedad'
 import { cn } from '@/lib/utils'
 import { useAgro } from '../app-store'
 import { AppButton, Card, ScreenHeader } from '../ui'
@@ -48,9 +49,10 @@ const CONTENT: Record<
 
 export function RecommendationScreen() {
   const { selectedParcel: parcel, back, canGoBack, push, markIrrigated } = useAgro()
-  const status = getStatus(parcel.moisture)
+  const status = getStatus(parcel.moisture, parcel.crop)
   const content = CONTENT[status]
   const needsWater = status !== 'optimo'
+  const rango = buscarRangoHumedad(parcel.crop)
 
   return (
     <div className="flex h-full flex-col">
@@ -77,6 +79,11 @@ export function RecommendationScreen() {
             {content.headline}
           </motion.p>
           <p className="mt-3 text-sm text-muted-foreground text-pretty">{content.explain(parcel.name, parcel.moisture)}</p>
+          {rango && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Humedad recomendada para {parcel.crop}: {rango.min}% a {rango.max}%.
+            </p>
+          )}
         </Card>
 
         <Card className="mt-3">

@@ -88,7 +88,7 @@ export function DetailScreen() {
   }
 
   const moisture = getWorstSensorMoisture(parcel.sensors, parcel.moisture)
-  const status = getStatus(moisture)
+  const status = getStatus(moisture, parcel.crop)
   const onlineSensorCount = parcel.sensors.filter((sensor) => sensor.status === 'online').length
   const hasOfflineSensor = parcel.sensors.some((sensor) => sensor.status === 'offline')
   const sensorStatusDot = hasOfflineSensor
@@ -124,7 +124,7 @@ export function DetailScreen() {
         )}
 
         <Card className={cn('flex flex-col items-center pt-5 pb-5', hasOfflineSensor ? 'mt-3' : 'mt-4')}>
-          <MoistureGauge value={moisture} />
+          <MoistureGauge value={moisture} crop={parcel.crop} />
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
             <StatusBadge status={status} className="-mt-2 px-4 py-1.5 text-sm" />
           </motion.div>
@@ -200,6 +200,7 @@ export function DetailScreen() {
               labels={recentHistory.labels}
               height={120}
               label={`Humedad de ${parcel.name} en los últimos 7 días`}
+              crop={parcel.crop}
             />
           </div>
         </Card>
